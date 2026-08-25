@@ -755,7 +755,20 @@ describe('ListenBrainz Service', () => {
       expect(result.feedback[0].artist_name).toBe('Loved Artist 1');
       expect(result.feedback[0].artist_mbid).toBe('loved-mbid-1');
       expect(mockFetch).toHaveBeenCalledWith(
-        `https://api.listenbrainz.org/1/feedback/user/${testUsername}/get-feedback?score=1`,
+        `https://api.listenbrainz.org/1/feedback/user/${testUsername}/get-feedback?score=1&metadata=true`,
+        expect.any(Object)
+      );
+    });
+
+    it('should request metadata so artist names can be resolved', async () => {
+      mockFetch.mockResolvedValue(mockResponse({ feedback: [], count: 0, total_count: 0, offset: 0 }));
+
+      await service.getLovedTracks();
+
+      // Without metadata=true the API omits track_metadata entirely, so every
+      // artist_name resolves to undefined and no artists can be extracted.
+      expect(mockFetch).toHaveBeenCalledWith(
+        expect.stringContaining('metadata=true'),
         expect.any(Object)
       );
     });

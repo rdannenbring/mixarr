@@ -550,7 +550,9 @@ export class ListenBrainzService {
     feedback: Array<{ recording_mbid: string; artist_name?: string; artist_mbid?: string }>;
     total_count: number;
   }> {
-    let url = `/1/feedback/user/${this.username}/get-feedback?score=1`;
+    // metadata=true is required for the response to include track_metadata;
+    // without it every entry's track_metadata is null and no artist can be resolved.
+    let url = `/1/feedback/user/${this.username}/get-feedback?score=1&metadata=true`;
     if (count !== undefined) {
       url += `&count=${count}`;
     }
