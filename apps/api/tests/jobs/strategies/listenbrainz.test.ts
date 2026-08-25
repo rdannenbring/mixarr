@@ -16,8 +16,12 @@ const mockGetPlaylist = vi.fn();
 const mockGetArtistRadio = vi.fn();
 const mockGetLovedTracks = vi.fn();
 
+/** Records the arguments each ListenBrainzService was constructed with. */
+const listenBrainzConstructorArgs: Array<unknown[]> = [];
+
 vi.mock('../../../src/services/listenbrainz.js', () => ({
-  ListenBrainzService: function MockListenBrainzService() {
+  ListenBrainzService: function MockListenBrainzService(...args: unknown[]) {
+    listenBrainzConstructorArgs.push(args);
     return {
       getUserTopArtists: mockGetUserTopArtists,
       getSimilarUsers: mockGetSimilarUsers,
@@ -83,6 +87,7 @@ function makeContextNoLB(config: Record<string, unknown> = {}): StrategyContext 
 describe('ListenBrainz strategies', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    listenBrainzConstructorArgs.length = 0;
   });
 
   // -----------------------------------------------------------------------
@@ -499,14 +504,26 @@ describe('ListenBrainz strategies', () => {
       expect(mockGetArtistRadio).toHaveBeenCalledWith('seed-1', 'medium');
     });
 
-    it('works without a ListenBrainz connection (falls back to anonymous)', async () => {
+    it('passes the connection token so the request is authenticated', async () => {
       mockGetArtistRadio.mockResolvedValue({ tracks: [] });
 
       const strategy = getStrategy('listenbrainz_radio')!;
-      const result = await strategy.execute(makeContextNoLB({ seedMbid: 'seed-1' }));
+      await strategy.execute(makeContext({ seedMbid: 'seed-1' }));
 
-      expect(result.artists).toHaveLength(0);
-      // Should not throw
+      // /1/explore/lb-radio returns 401 without an Authorization header, so the
+      // service must be constructed with the connection's token (2nd argument).
+      expect(listenBrainzConstructorArgs).toHaveLength(1);
+      expect(listenBrainzConstructorArgs[0][0]).toBe('testuser');
+      expect(listenBrainzConstructorArgs[0][1]).toBe('test-token');
+    });
+
+    it('throws when there is no ListenBrainz connection', async () => {
+      mockGetArtistRadio.mockResolvedValue({ tracks: [] });
+
+      const strategy = getStrategy('listenbrainz_radio')!;
+      await expect(strategy.execute(makeContextNoLB({ seedMbid: 'seed-1' }))).rejects.toThrow(
+        'No active ListenBrainz connection',
+      );
     });
 
     it('throws when seedMbid is missing', async () => {
